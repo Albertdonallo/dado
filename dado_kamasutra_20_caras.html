@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dado Kamasutra — 20 caras</title>
+<style>
+:root{--ink:#482c35;--rose:#a84d68;--muted:#896d77;--line:#ead6dc}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 12%,#fff 0,#fff5f1 48%,#efdee3 100%);color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(1100px,100%);margin:auto;padding:26px 20px 50px;text-align:center}
+.kicker{font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#a06d7c}
+h1{font:500 clamp(34px,6vw,55px)/1.1 Georgia,serif;margin:9px 0}
+.intro{color:var(--muted);max-width:650px;margin:0 auto 12px;font-size:15px}
+.stage{height:min(58vw,530px);min-height:370px;max-height:530px;position:relative;margin:0 auto;width:100%;max-width:850px}
+canvas#dice{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#dice:active{cursor:grabbing}
+.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+button{border:0;border-radius:999px;padding:14px 25px;font-weight:750;font-size:14px;letter-spacing:.3px;cursor:pointer}
+.primary{background:var(--rose);color:white;box-shadow:0 8px 22px #a84d6838}
+.secondary{background:#fff;border:1px solid var(--line);color:var(--ink)}
+button:disabled{opacity:.55;cursor:wait}
+#result{max-width:590px;margin:18px auto;background:#ffffffd9;border:1px solid var(--line);border-radius:20px;padding:18px 22px;min-height:120px;box-shadow:0 8px 28px #6333440c;display:flex;align-items:center;gap:18px;text-align:left}
+#mini{flex:0 0 auto;width:140px;height:122px;display:none}
+#result .txt{flex:1}
+#result small{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a06d7c}
+#result h2{font:500 29px Georgia,serif;margin:8px 0 5px}
+#result p{margin:0;color:var(--muted);font-size:14px}
+.hint{font-size:12px;color:#987f86;margin:9px 0 18px}
+details{max-width:720px;margin:22px auto;text-align:left;background:#ffffffb8;border:1px solid var(--line);border-radius:16px;padding:15px 19px}
+summary{cursor:pointer;font-weight:700}
+ol{columns:2;column-gap:35px;padding-left:24px;margin:12px 0 0;font-size:14px}
+ol li{display:flex;align-items:center;gap:10px;margin:0 0 6px;break-inside:avoid;padding-left:0}
+ol li canvas{flex:0 0 auto;width:56px;height:49px}
+footer{font-size:12px;color:#987f86;margin-top:24px}
+@media(max-width:600px){main{padding:22px 12px 35px}.stage{height:390px;min-height:330px}ol{columns:1}#result{flex-direction:column;text-align:center}}
+</style></head>
+<body><main>
+<div class="kicker">Un juego para dos</div>
+<h1>Dado Kamasutra <span style="color:#bd7187">♥</span></h1>
+<p class="intro">Un dado de 20 caras con posturas poco habituales. Cada triángulo lleva la silueta de una postura. Giradlo a mano o dejad que el azar elija.</p>
+<div class="stage"><canvas id="dice" aria-label="Dado tridimensional de 20 caras, con la silueta de una postura en cada cara"></canvas></div>
+<div class="actions">
+<button class="primary" id="roll">🎲 LANZAR EL DADO</button>
+<button class="secondary" id="reset">↻ REINICIAR VISTA</button>
+</div>
+<div class="hint" id="status">Arrastra el dado para verlo desde todos los ángulos. Pulsa lanzar para elegir una cara.</div>
+<section id="result" aria-live="polite">
+<canvas id="mini" width="140" height="122"></canvas>
+<div class="txt"><small id="face-label">Vuestro resultado</small><h2 id="result-title">¿Qué os tocará?</h2><p id="result-desc">El azar tiene la última palabra…</p></div>
+</section>
+<details><summary>Ver las 20 posiciones incluidas</summary><ol id="position-list"></ol></details>
+<footer>Juego para adultos · Elegid siempre lo que os resulte cómodo y respetad vuestros límites.</footer>
+</main>
+<script>
+(()=>{
+/* ---------- 20 posturas poco habituales ----------
+   a / b = las dos figuras: [x cabeza, y cabeza, [ [grosor, x1,y1,x2,y2,...], ... ] ]
+   f = elementos de apoyo (mesa, pared, balancín...)  Espacio local: 100 x 87 (cara triangular) */
+const entries=[
+{n:'La grulla',d:'De pie, una pierna elevada que se apoya en el otro cuerpo. Pedid apoyo en una pared si hace falta.',
+ a:[38,46,[[9,38,52,38,66],[5,38,66,35,80],[5,38,66,42,80],[5,38,56,46,61,52,58]]],
+ b:[62,46,[[9,62,52,62,66],[5,62,66,64,80],[5,62,66,50,64,46,69],[5,62,56,54,57,46,54]]]},
+{n:'El árbol',d:'Una persona de pie y la otra abrazada a su cintura, como una rama al tronco.',
+ a:[36,47,[[9,36,53,36,67],[5,36,67,34,80],[5,36,67,40,80],[5,36,57,44,62,50,66]]],
+ b:[56,45,[[9,56,51,52,63],[5,52,63,42,66,38,72],[5,52,63,46,72,38,76],[5,56,54,48,52,42,50]]]},
+{n:'El yunque',d:'Tumbada boca arriba con las piernas elevadas, y la otra persona arrodillada frente a ella.',
+ a:[27,76,[[9,33,76,52,76],[5,52,76,60,62,62,52],[5,52,76,64,64,68,54],[5,36,73,30,66]]],
+ b:[72,46,[[9,72,52,68,66],[5,68,66,60,76,70,80],[5,68,66,76,76,80,80],[5,72,55,66,60,62,56]]]},
+{n:'La cigüeña',d:'Ambos de pie, una pierna flexionada y los torsos inclinados el uno hacia el otro.',
+ a:[40,46,[[9,40,52,40,66],[5,40,66,38,80],[5,40,66,44,80],[5,40,56,48,60,56,62]]],
+ b:[70,52,[[9,64,58,58,66],[5,58,66,58,80],[5,58,66,52,72,50,78],[5,66,60,72,66,74,72]]]},
+{n:'La tenaza',d:'Sentados frente a frente con las piernas entrelazadas, como las dos mitades de una pinza.',
+ a:[36,50,[[9,36,56,38,70],[5,38,70,50,74,58,72],[5,38,70,48,78,60,78],[5,36,60,46,60,56,60]]],
+ b:[64,50,[[9,64,56,62,70],[5,62,70,52,74,44,72],[5,62,70,52,78,42,78],[5,64,60,56,62]]]},
+{n:'La serpiente',d:'Tumbados en sentidos opuestos, cuerpos largos y entrelazados.',
+ a:[26,75,[[9,32,75,52,75],[5,52,75,70,75],[5,52,75,66,70,74,74],[5,34,72,40,66]]],
+ b:[74,62,[[9,68,64,48,66],[5,48,66,30,68],[5,48,66,34,62,26,60],[5,64,62,58,70]]]},
+{n:'El cangrejo',d:'Una persona reclinada sobre las manos y la otra sentada sobre ella, de espaldas.',
+ a:[30,60,[[9,34,64,46,74],[5,46,74,56,64,62,74],[5,36,66,34,76]]],
+ b:[56,46,[[9,56,52,52,66],[5,52,66,60,70,64,78],[5,56,56,64,60,68,66]]]},
+{n:'La media luna',d:'De lado y con el cuerpo curvado; la otra persona se acopla siguiendo la misma curva.',
+ a:[28,66,[[9,34,68,48,74,60,72],[5,60,72,70,66],[5,60,72,70,76],[5,36,70,40,64]]],
+ b:[34,54,[[9,40,57,54,62,64,61],[5,64,61,74,56],[5,64,61,72,66],[5,44,59,50,66]]]},
+{n:'El balancín',d:'Sentados, uno sobre las piernas del otro, meciéndose con un movimiento lento.',
+ f:[[2,26,83,50,86,74,83]],
+ a:[40,48,[[9,40,54,42,68],[5,42,68,56,72,64,76],[5,40,58,48,62,54,60]]],
+ b:[58,46,[[9,56,52,52,66],[5,52,66,62,66,70,72],[5,56,56,48,58,44,56]]]},
+{n:'El nenúfar',d:'Sentados con las piernas cruzadas, muy cerca, respirando al mismo ritmo.',
+ a:[38,50,[[9,38,56,38,68],[5,38,68,28,76,46,78],[5,38,68,48,74,30,78],[5,38,60,50,60,58,60]]],
+ b:[62,50,[[9,62,56,62,68],[5,62,68,72,76,54,78],[5,62,68,52,74,70,78],[5,62,60,54,62]]]},
+{n:'La ola',d:'Una persona tumbada boca abajo y la otra recostada sobre su espalda, siguiendo su ritmo.',
+ f:[[2,24,84,34,80,44,84,54,80,64,84,74,80]],
+ a:[70,72,[[9,64,74,46,74],[5,46,74,32,74],[5,60,70,58,64]]],
+ b:[68,58,[[9,62,62,44,64],[5,44,64,30,62],[5,60,60,54,70]]]},
+{n:'El puente',d:'Una persona arqueada en puente con apoyo firme y la otra arrodillada sobre ella.',
+ a:[30,72,[[9,36,70,52,62],[5,52,62,60,70,60,80],[5,52,62,64,70,68,80],[5,36,70,32,80]]],
+ b:[62,44,[[9,62,50,58,60],[5,58,60,52,70,60,74],[5,58,60,66,68,72,74],[5,62,54,56,58,52,62]]]},
+{n:'El abanico',d:'Una persona de pie sostiene las piernas abiertas de la otra, tumbada frente a ella.',
+ a:[30,44,[[9,30,50,32,64],[5,32,64,28,80],[5,32,64,36,80],[5,30,54,38,58,42,62]]],
+ b:[72,76,[[9,66,76,50,74],[5,50,74,44,64,40,56],[5,50,74,40,70,36,62]]]},
+{n:'La pinza',d:'Tumbados de lado y en cruz, con las piernas cruzadas como los brazos de una pinza.',
+ a:[28,78,[[9,34,78,50,78],[5,50,78,64,76,72,70],[5,50,78,62,80,74,80],[5,38,75,34,68]]],
+ b:[66,44,[[9,64,50,56,64],[5,56,64,44,70,34,72],[5,56,64,48,76,38,78],[5,62,54,70,58]]]},
+{n:'El carrusel',d:'Una persona sostiene a la otra, que rodea su cintura, y giran despacio.',
+ a:[38,46,[[9,38,52,38,66],[5,38,66,36,80],[5,38,66,42,80],[5,38,56,48,62,56,62]]],
+ b:[76,57,[[9,70,59,56,60],[5,56,60,46,64,42,70],[5,56,60,48,70,42,76],[5,70,61,62,62]]]},
+{n:'La orquídea',d:'De rodillas, frente a frente, abrazados y con las frentes juntas.',
+ a:[36,48,[[9,36,54,38,66],[5,38,66,46,76,34,80],[5,36,58,44,56,52,54]]],
+ b:[64,48,[[9,64,54,62,66],[5,62,66,54,76,66,80],[5,64,58,56,56,48,54]]]},
+{n:'El caracol',d:'Acurrucados en espiral, uno dentro del abrazo del otro.',
+ a:[40,64,[[9,44,66,54,70,52,78],[5,52,78,40,80,36,74],[5,44,68,50,74]]],
+ b:[36,52,[[9,42,54,60,58,64,72,58,80],[5,58,80,44,82,34,78],[5,44,56,50,64]]]},
+{n:'La mesa',d:'Una persona sentada en el borde de una mesa y la otra de pie frente a ella. Cuidad la altura.',
+ f:[[4,56,70,82,70],[3,60,70,60,82]],
+ a:[34,46,[[9,34,52,36,66],[5,36,66,34,80],[5,36,66,40,80],[5,34,56,44,60,52,62]]],
+ b:[66,52,[[9,66,58,64,68],[5,64,68,54,66,46,70],[5,64,68,54,72,44,76],[5,66,62,58,60,54,56]]]},
+{n:'La plancha',d:'Una persona tumbada y la otra sobre ella, sostenida con los brazos firmes.',
+ a:[28,76,[[9,34,76,56,76],[5,56,76,72,76],[5,40,73,46,66]]],
+ b:[72,56,[[9,66,60,44,66],[5,44,66,30,70],[5,66,62,66,74],[5,60,64,60,74]]]},
+{n:'El bambú',d:'Sentado contra la pared, con la otra persona recostada sobre su pecho.',
+ f:[[4,28,50,28,82]],
+ a:[36,52,[[9,36,58,36,70],[5,36,70,52,72,66,72],[5,36,62,44,66,52,64]]],
+ b:[48,53,[[9,48,59,50,70],[5,50,70,62,66,72,72],[5,50,70,62,72,70,78]]]}
+];
+const N=entries.length; // 20
+
+/* ---------- Dibujo de siluetas ---------- */
+function path(c,p){c.beginPath();c.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)c.lineTo(p[i],p[i+1])}
+function drawPose(c,e){
+ c.lineCap='round';c.lineJoin='round';
+ (e.f||[]).forEach(([w,...pts])=>{c.strokeStyle='#b58593';c.lineWidth=w;path(c,pts);c.stroke()});
+ [[e.b,'#d0607f'],[e.a,'#6e2b40']].forEach(([[hx,hy,parts],col])=>{
+  c.strokeStyle=col;c.fillStyle=col;
+  parts.forEach(([w,...pts])=>{c.lineWidth=w;path(c,pts);c.stroke()});
+  c.beginPath();c.arc(hx,hy,4.8,0,Math.PI*2);c.fill();
+ });
+}
+function renderMini(cv,e,scale){
+ const c=cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);
+ c.setTransform(scale,0,0,scale,0,0);
+ c.beginPath();c.moveTo(50,1);c.lineTo(1,86);c.lineTo(99,86);c.closePath();
+ c.fillStyle='#fff3f0';c.fill();c.lineWidth=1.5;c.strokeStyle='#d9a9b6';c.stroke();
+ drawPose(c,e);
+}
+const list=document.getElementById('position-list');
+entries.forEach((e,i)=>{
+ const li=document.createElement('li'),cv=document.createElement('canvas');
+ cv.width=112;cv.height=98;renderMini(cv,e,1.12);
+ const s=document.createElement('span');s.textContent=(i+1)+'. '+e.n;
+ li.appendChild(cv);li.appendChild(s);list.appendChild(li);
+});
+
+/* ---------- Icosaedro ---------- */
+const phi=(1+Math.sqrt(5))/2,norm=Math.sqrt(1+phi*phi);
+const raw=[];
+[-1,1].forEach(a=>[-1,1].forEach(b=>{raw.push([0,a,b*phi]);raw.push([a,b*phi,0]);raw.push([b*phi,0,a])}));
+const V=raw.map(v=>v.map(x=>x/norm));
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
+const edge=2/norm;
+const faces=[];
+for(let i=0;i<12;i++)for(let j=i+1;j<12;j++)for(let k=j+1;k<12;k++){
+ if(Math.abs(dist(V[i],V[j])-edge)<1e-6&&Math.abs(dist(V[j],V[k])-edge)<1e-6&&Math.abs(dist(V[i],V[k])-edge)<1e-6){
+  let p=[V[i],V[j],V[k]];
+  const cen=[0,1,2].map(d=>(p[0][d]+p[1][d]+p[2][d])/3);
+  const u=[p[1][0]-p[0][0],p[1][1]-p[0][1],p[1][2]-p[0][2]],v=[p[2][0]-p[0][0],p[2][1]-p[0][1],p[2][2]-p[0][2]];
+  const cr=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  if(cr[0]*cen[0]+cr[1]*cen[1]+cr[2]*cen[2]<0)p=[p[0],p[2],p[1]]; // sentido antihorario visto desde fuera
+  const l=Math.hypot(...cen);
+  faces.push({p,n:cen.map(x=>x/l),id:faces.length});
+ }
+}
+/* ---------- Cuaterniones [x,y,z,w] ---------- */
+const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const qaxis=(ax,ang)=>{const s=Math.sin(ang/2),l=Math.hypot(...ax);return [ax[0]/l*s,ax[1]/l*s,ax[2]/l*s,Math.cos(ang/2)]};
+const qnorm=q=>{const l=Math.hypot(...q);return q.map(x=>x/l)};
+function qmat(q){const [x,y,z,w]=q;return [[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],[2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],[2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]]}
+function matq(m){let w,x,y,z,s;const tr=m[0][0]+m[1][1]+m[2][2];
+ if(tr>0){s=Math.sqrt(tr+1)*2;w=.25*s;x=(m[2][1]-m[1][2])/s;y=(m[0][2]-m[2][0])/s;z=(m[1][0]-m[0][1])/s}
+ else if(m[0][0]>m[1][1]&&m[0][0]>m[2][2]){s=Math.sqrt(1+m[0][0]-m[1][1]-m[2][2])*2;w=(m[2][1]-m[1][2])/s;x=.25*s;y=(m[0][1]+m[1][0])/s;z=(m[0][2]+m[2][0])/s}
+ else if(m[1][1]>m[2][2]){s=Math.sqrt(1+m[1][1]-m[0][0]-m[2][2])*2;w=(m[0][2]-m[2][0])/s;x=(m[0][1]+m[1][0])/s;y=.25*s;z=(m[1][2]+m[2][1])/s}
+ else{s=Math.sqrt(1+m[2][2]-m[0][0]-m[1][1])*2;w=(m[1][0]-m[0][1])/s;x=(m[0][2]+m[2][0])/s;y=(m[1][2]+m[2][1])/s;z=.25*s}
+ return [x,y,z,w]}
+function slerp(a,b,t){let d=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3];if(d<0){b=b.map(x=>-x);d=-d}
+ if(d>.9995)return qnorm(a.map((x,i)=>x+(b[i]-x)*t));
+ const th=Math.acos(d),s=Math.sin(th),wa=Math.sin((1-t)*th)/s,wb=Math.sin(t*th)/s;return a.map((x,i)=>x*wa+b[i]*wb)}
+const mv=(m,v)=>[m[0][0]*v[0]+m[0][1]*v[1]+m[0][2]*v[2],m[1][0]*v[0]+m[1][1]*v[1]+m[1][2]*v[2],m[2][0]*v[0]+m[2][1]*v[1]+m[2][2]*v[2]];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const unit=v=>{const l=Math.hypot(...v);return v.map(x=>x/l)};
+
+/* ---------- Estado ---------- */
+const canvas=document.getElementById('dice'),ctx=canvas.getContext('2d');
+const HOME=qnorm(qmul(qaxis([0,1,0],.5),qaxis([1,0,0],-.45)));
+let q=HOME,drag=false,lastX=0,lastY=0,rolling=false,chosen=-1;
+const tints=['#f8d3d6','#f7e0d0','#efd6e3','#f8e6d6','#f1cbd0','#f5dcd6'];
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const LIGHT=unit([-.35,.55,.8]);
+
+function size(){const dpr=Math.min(devicePixelRatio||1,2),r=canvas.getBoundingClientRect();canvas.width=Math.round(r.width*dpr);canvas.height=Math.round(r.height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0)}
+function project(v,w,h,sc){const pers=5/(5-v[2]);return {x:w/2+v[0]*sc*pers,y:h/2-v[1]*sc*pers}}
+
+function draw(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
+ ctx.clearRect(0,0,w,h);
+ const sc=Math.min(w,h)*.36;
+ ctx.save();ctx.fillStyle='rgba(100,54,69,.09)';ctx.beginPath();ctx.ellipse(w/2,h*.9,Math.min(w*.19,150),15,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ const M=qmat(q);
+ faces.forEach(f=>{
+  const n=mv(M,f.n);if(n[2]<=0.01)return; // caras traseras ocultas
+  const P=f.p.map(v=>project(mv(M,v),w,h,sc));
+  const lam=Math.max(0,n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]);
+  const k=.8+.2*lam,base=hex(tints[f.id%6]);
+  ctx.beginPath();ctx.moveTo(P[0].x,P[0].y);ctx.lineTo(P[1].x,P[1].y);ctx.lineTo(P[2].x,P[2].y);ctx.closePath();
+  ctx.fillStyle=`rgb(${Math.min(255,base[0]*k+8)|0},${Math.min(255,base[1]*k+8)|0},${Math.min(255,base[2]*k+8)|0})`;ctx.fill();
+  // Silueta proyectada sobre el triángulo (transformación afín local → pantalla)
+  const su=[P[1].x-P[0].x,P[1].y-P[0].y],sv=[P[2].x-P[0].x,P[2].y-P[0].y];
+  const X=[(sv[0]-su[0])/100,(sv[1]-su[1])/100],Y=[(su[0]+sv[0])/173.2,(su[1]+sv[1])/173.2];
+  ctx.save();ctx.clip();
+  ctx.transform(X[0],X[1],Y[0],Y[1],P[0].x-50*X[0],P[0].y-50*X[1]);
+  ctx.globalAlpha=.55+.45*Math.min(1,n[2]*1.4);
+  drawPose(ctx,entries[f.id]);
+  ctx.globalAlpha=.7;ctx.fillStyle='#6e2b40';ctx.font='700 7px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(String(f.id+1),50,19);
+  ctx.restore();
+  ctx.beginPath();ctx.moveTo(P[0].x,P[0].y);ctx.lineTo(P[1].x,P[1].y);ctx.lineTo(P[2].x,P[2].y);ctx.closePath();
+  ctx.lineWidth=2;ctx.lineJoin='round';ctx.strokeStyle='#9f596c';ctx.stroke();
+ });
+}
+function frame(){draw();requestAnimationFrame(frame)}
+new ResizeObserver(size).observe(canvas);window.addEventListener('resize',size);
+
+canvas.addEventListener('pointerdown',e=>{if(rolling)return;drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
+ q=qnorm(qmul(qmul(qaxis([0,1,0],dx*.01),qaxis([1,0,0],dy*.01)),q))});
+canvas.addEventListener('pointerup',()=>drag=false);canvas.addEventListener('pointercancel',()=>drag=false);
+
+const title=document.getElementById('result-title'),desc=document.getElementById('result-desc'),label=document.getElementById('face-label'),status=document.getElementById('status'),button=document.getElementById('roll'),mini=document.getElementById('mini');
+
+// Orientación que deja la cara elegida de frente y con la silueta derecha
+function targetFor(f){
+ const [p0,p1,p2]=f.p,n=f.n;
+ const right=unit([p2[0]-p1[0],p2[1]-p1[1],p2[2]-p1[2]]);
+ const up=cross(n,right);
+ return qnorm(matq([right,up,n]));
+}
+button.addEventListener('click',()=>{
+ if(rolling)return;rolling=true;button.disabled=true;
+ title.textContent='¡Lanzando…!';desc.textContent='El dado está girando.';label.textContent='Vuestro resultado';mini.style.display='none';
+ status.textContent='El azar está eligiendo una de las 20 caras…';
+ let n;do{n=Math.floor(Math.random()*N)}while(n===chosen);chosen=n;
+ const q0=q,qT=targetFor(faces[n]);
+ const axis=[Math.random()-.5,Math.random()-.5,Math.random()-.5];if(Math.hypot(...axis)<.1)axis[0]=1;
+ const turns=2+Math.floor(Math.random()*2),A=Math.PI*2*turns;
+ const t0=performance.now(),dur=2600;
+ function spin(now){
+  const t=Math.min(1,(now-t0)/dur),ease=1-Math.pow(1-t,3);
+  q=qnorm(qmul(qaxis(axis,A*(1-ease)),slerp(q0,qT,ease)));
+  if(t<1)requestAnimationFrame(spin);else{
+   q=qT;const e=entries[n];
+   label.textContent=`Resultado · cara ${n+1} de ${N}`;title.textContent=e.n;desc.textContent=e.d;
+   mini.style.display='block';renderMini(mini,e,1.4);
+   status.textContent='¡Dado lanzado! Puedes volver a lanzarlo o explorar el resto de caras.';
+   rolling=false;button.disabled=false;
+  }
+ }
+ requestAnimationFrame(spin);
+});
+document.getElementById('reset').addEventListener('click',()=>{if(rolling)return;q=HOME;status.textContent='Vista inicial restaurada. Arrastra para girar el dado.'});
+size();frame();
+})();
+</script></body></html>
